@@ -3,29 +3,51 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Itamar's Locker</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="My Locker">
+<title>My Locker</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
 <style>
-/* Step 1: V-Bucks header only. Make it work first, design later. */
-:root{color-scheme:dark;--bg:#120a3a;--bg2:#2a1470;--ink:#fff;--gold:#ffd23f;--blue:#3fa9ff}
+/* Step 2: bottom buttons + Character tab with search and Add. Make it work first, design later. */
+:root{color-scheme:dark;--bg:#120a3a;--bg2:#2a1470;--card:#21134f;--ink:#fff;--gold:#ffd23f;--blue:#3fa9ff;--navH:64px}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;min-height:100vh;background:linear-gradient(180deg,var(--bg2),var(--bg));color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif}
+body{margin:0;min-height:100vh;background:linear-gradient(180deg,var(--bg2),var(--bg)) fixed;color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+button{font-family:inherit;cursor:pointer}
 header{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(env(safe-area-inset-top) + 12px) 16px 12px;background:#0b0628;border-bottom:3px solid var(--blue)}
 h1{margin:0;font:28px/1 'Luckiest Guy',Impact,sans-serif;letter-spacing:.5px}
-.vb{display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 14px;border:0;border-radius:12px;background:#21134f;color:var(--ink);font:24px/1 'Luckiest Guy',Impact,sans-serif;cursor:pointer}
-.vb:focus-visible{outline:3px solid var(--gold)}
+.vb{display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 14px;border:0;border-radius:12px;background:var(--card);color:var(--ink);font:24px/1 'Luckiest Guy',Impact,sans-serif}
+.vb:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .coin{width:28px;height:28px;flex:none}
-main{padding:24px 16px}
-.hint{opacity:.75;text-align:center}
-.dlg{position:fixed;inset:0;display:none;place-items:center;background:#000a;padding:16px}
+main{padding:16px 16px calc(var(--navH) + env(safe-area-inset-bottom) + 24px)}
+.view{display:none}.view.on{display:block}
+.cats{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:12px}
+.cat{flex:none;min-height:40px;padding:6px 14px;border:2px solid var(--blue);border-radius:20px;background:transparent;color:#fff;font:18px/1 'Luckiest Guy',Impact,sans-serif}
+.cat.on{background:var(--blue);color:#0b0628}
+.search{display:flex;gap:8px}
+.search input{flex:1;font:17px Nunito,sans-serif;padding:10px 12px;border-radius:10px;border:2px solid var(--blue);background:#0b0628;color:#fff}
+.search button{min-height:46px;padding:0 16px;border:0;border-radius:10px;background:var(--gold);color:#1a0f00;font:20px 'Luckiest Guy',Impact,sans-serif}
+.msg{margin:10px 0;opacity:.8;text-align:center}
+h2{font:22px/1.1 'Luckiest Guy',Impact,sans-serif;margin:22px 0 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.card{display:flex;flex-direction:column;background:var(--card);border-radius:12px;overflow:hidden;border:2px solid #3b2a80}
+.card img{width:100%;aspect-ratio:1;object-fit:cover;background:#170d45}
+.card .t{padding:8px 8px 0;font-weight:800;line-height:1.2}
+.card .s{padding:0 8px;font-size:13px;opacity:.75}
+.card button{margin:8px;min-height:40px;border:0;border-radius:8px;background:var(--gold);color:#1a0f00;font:18px 'Luckiest Guy',Impact,sans-serif}
+.card button:disabled{background:#3b2a80;color:#fff;opacity:.8;cursor:default}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;background:#0b0628;border-top:3px solid var(--blue);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;height:var(--navH);border:0;background:transparent;color:#fff;opacity:.6;font:22px 'Luckiest Guy',Impact,sans-serif}
+nav button.on{opacity:1;color:var(--gold)}
+.dlg{position:fixed;inset:0;z-index:10;display:none;place-items:center;background:#000a;padding:16px}
 .dlg.open{display:grid}
 .box{width:100%;max-width:340px;background:var(--bg2);border:3px solid var(--blue);border-radius:16px;padding:20px}
-.box h2{margin:0 0 12px;font:24px/1.1 'Luckiest Guy',Impact,sans-serif}
+.box h2{margin:0 0 12px}
 .box input{width:100%;font:22px Nunito,sans-serif;padding:10px 12px;border-radius:10px;border:2px solid var(--blue);background:#0b0628;color:#fff}
 .row{display:flex;gap:10px;margin-top:14px}
-.row button{flex:1;min-height:48px;border:0;border-radius:10px;font:20px 'Luckiest Guy',Impact,sans-serif;cursor:pointer}
+.row button{flex:1;min-height:48px;border:0;border-radius:10px;font:20px 'Luckiest Guy',Impact,sans-serif}
 .ok{background:var(--gold);color:#1a0f00}.no{background:#3b2a80;color:#fff}
 </style>
 </head>
@@ -37,7 +59,29 @@ main{padding:24px 16px}
     <span id="vbNum">0</span>
   </button>
 </header>
-<main><p class="hint" id="hint"></p></main>
+
+<main>
+  <section class="view on" id="lockerView">
+    <div class="cats" id="cats"></div>
+    <form class="search" id="searchForm">
+      <input id="q" type="search" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button type="submit" id="searchBtn"></button>
+    </form>
+    <p class="msg" id="msg"></p>
+    <div class="grid" id="results"></div>
+    <h2 id="mineTitle"></h2>
+    <p class="msg" id="mineEmpty"></p>
+    <div class="grid" id="mine"></div>
+  </section>
+  <section class="view" id="shopView">
+    <p class="msg" id="shopSoon"></p>
+  </section>
+</main>
+
+<nav>
+  <button id="navLocker" class="on"></button>
+  <button id="navShop"></button>
+</nav>
 
 <div class="dlg" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
   <div class="box">
@@ -53,36 +97,146 @@ main{padding:24px 16px}
 const STRINGS = {
   en: {
     title: "My Locker",
-    hint: "Tap the V-Bucks to change them.",
     editTitle: "How many V-Bucks?",
     save: "Save",
-    cancel: "Cancel"
+    cancel: "Cancel",
+    navLocker: "Locker",
+    navShop: "Item Shop",
+    catCharacter: "Character",
+    searchPlaceholder: "Type a name, like Peely",
+    searchBtn: "Search",
+    searching: "Searching...",
+    noResults: "Nothing found. Try another name.",
+    error: "Could not reach Fortnite-API. Check the internet and try again.",
+    typeMore: "Type at least 2 letters.",
+    found: n => n + " found",
+    add: "Add",
+    added: "In locker",
+    mineTitle: "My Character items",
+    mineEmpty: "Nothing here yet. Search and tap Add!",
+    shopSoon: "The Item Shop is coming soon!"
   }
 };
 const LANG = "en";
 const T = STRINGS[LANG];
 
+// Which Fortnite-API types belong to each locker category.
+const CATEGORIES = {
+  character: { label: "catCharacter", types: ["outfit","backpack","pickaxe","glider","contrail","shoe","shoes","pet","petcarrier","sidekick","companion"] }
+};
+let currentCat = "character";
+
 let vbucks = 0;
+const locker = { character: [] }; // saving comes in step 3
 
 const $ = id => document.getElementById(id);
+
+// --- text ---
 $("title").textContent = T.title;
-$("hint").textContent = T.hint;
 $("dlgTitle").textContent = T.editTitle;
 $("save").textContent = T.save;
 $("cancel").textContent = T.cancel;
+$("navLocker").textContent = T.navLocker;
+$("navShop").textContent = T.navShop;
+$("q").placeholder = T.searchPlaceholder;
+$("searchBtn").textContent = T.searchBtn;
+$("shopSoon").textContent = T.shopSoon;
 
-function show(){ $("vbNum").textContent = vbucks.toLocaleString("en-US"); }
+// --- V-Bucks ---
+function showVb(){ $("vbNum").textContent = vbucks.toLocaleString("en-US"); }
 function openDlg(){ $("vbInput").value = vbucks; $("dlg").classList.add("open"); $("vbInput").focus(); $("vbInput").select(); }
 function closeDlg(){ $("dlg").classList.remove("open"); }
-function save(){
-  const n = Math.max(0, Math.floor(Number($("vbInput").value) || 0));
-  vbucks = n; show(); closeDlg();
-}
+function saveVb(){ vbucks = Math.max(0, Math.floor(Number($("vbInput").value) || 0)); showVb(); closeDlg(); }
 $("vbBtn").addEventListener("click", openDlg);
 $("cancel").addEventListener("click", closeDlg);
-$("save").addEventListener("click", save);
-$("vbInput").addEventListener("keydown", e => { if (e.key === "Enter") save(); });
-show();
+$("save").addEventListener("click", saveVb);
+$("vbInput").addEventListener("keydown", e => { if (e.key === "Enter") saveVb(); });
+
+// --- bottom buttons ---
+function go(view){
+  $("lockerView").classList.toggle("on", view === "locker");
+  $("shopView").classList.toggle("on", view === "shop");
+  $("navLocker").classList.toggle("on", view === "locker");
+  $("navShop").classList.toggle("on", view === "shop");
+  window.scrollTo(0,0);
+}
+$("navLocker").addEventListener("click", () => go("locker"));
+$("navShop").addEventListener("click", () => go("shop"));
+
+// --- category tabs ---
+function drawCats(){
+  const box = $("cats"); box.textContent = "";
+  for (const key of Object.keys(CATEGORIES)) {
+    const b = document.createElement("button");
+    b.className = "cat" + (key === currentCat ? " on" : "");
+    b.textContent = T[CATEGORIES[key].label];
+    b.addEventListener("click", () => { currentCat = key; drawCats(); drawMine(); $("results").textContent = ""; $("msg").textContent = ""; });
+    box.appendChild(b);
+  }
+}
+
+// --- one item card ---
+function card(item, withAdd){
+  const c = document.createElement("div"); c.className = "card";
+  const img = document.createElement("img");
+  img.src = item.img; img.alt = item.name; img.loading = "lazy";
+  const t = document.createElement("div"); t.className = "t"; t.textContent = item.name;
+  const s = document.createElement("div"); s.className = "s"; s.textContent = item.kind;
+  c.append(img, t, s);
+  if (withAdd) {
+    const b = document.createElement("button");
+    const owned = () => locker[currentCat].some(x => x.id === item.id);
+    const set = () => { b.disabled = owned(); b.textContent = owned() ? T.added : T.add; };
+    set();
+    b.addEventListener("click", () => { if (!owned()) { locker[currentCat].push(item); set(); drawMine(); } });
+    c.appendChild(b);
+  }
+  return c;
+}
+
+function drawMine(){
+  $("mineTitle").textContent = T.mineTitle;
+  const list = locker[currentCat];
+  $("mineEmpty").textContent = list.length ? "" : T.mineEmpty;
+  const box = $("mine"); box.textContent = "";
+  list.forEach(it => box.appendChild(card(it, false)));
+}
+
+// --- search Fortnite-API ---
+$("searchForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const q = $("q").value.trim();
+  const box = $("results"); box.textContent = "";
+  if (q.length < 2) { $("msg").textContent = T.typeMore; return; }
+  $("msg").textContent = T.searching;
+  $("q").blur();
+  try {
+    const url = "https://fortnite-api.com/v2/cosmetics/br/search/all?language=en&matchMethod=contains&name=" + encodeURIComponent(q);
+    const res = await fetch(url);
+    if (res.status === 404) { $("msg").textContent = T.noResults; return; }
+    if (!res.ok) throw new Error(res.status);
+    const data = (await res.json()).data || [];
+    const types = CATEGORIES[currentCat].types;
+    const items = data
+      .filter(x => x && x.type && types.includes(String(x.type.value).toLowerCase()))
+      .map(x => ({
+        id: x.id,
+        name: x.name || x.id,
+        kind: (x.type && x.type.displayValue) || "",
+        img: (x.images && (x.images.icon || x.images.smallIcon)) || ""
+      }))
+      .slice(0, 40);
+    if (!items.length) { $("msg").textContent = T.noResults; return; }
+    $("msg").textContent = T.found(items.length);
+    items.forEach(it => box.appendChild(card(it, true)));
+  } catch (err) {
+    $("msg").textContent = T.error;
+  }
+});
+
+showVb();
+drawCats();
+drawMine();
 }
 </script>
 </body>
