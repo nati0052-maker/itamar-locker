@@ -197,7 +197,7 @@ const $ = id => document.getElementById(id);
 
 // --- text ---
 $("title").textContent = T.title;
-$("ver").textContent = "Version 16";
+$("ver").textContent = "Version 17";
 $("dlgTitle").textContent = T.editTitle;
 $("save").textContent = T.save;
 $("cancel").textContent = T.cancel;
@@ -469,31 +469,15 @@ function drawShop(){
       grid.appendChild(c);
     });
     box.append(h, grid);
-    // Jam Tracks: a few, then Show more
-    if (sec.jam) {
-      const FIRST = 4;
-      cardsFor(items.slice(0, FIRST), grid);
-      if (items.length > FIRST) {
-        const more = document.createElement("button");
-        more.className = "more"; more.textContent = T.showMore(items.length - FIRST);
-        more.addEventListener("click", () => { cardsFor(items.slice(FIRST), grid); more.remove(); });
-        box.appendChild(more);
-      }
-      continue;
-    }
-    // Bundles: hide the items a bundle already includes, behind a button
+    // like the game: each bundle followed by the items inside it, then everything else
     const bundles = items.filter(x => x.isBundle);
-    const inBundle = x => !x.isBundle && bundles.find(b => x.ids.every(id => b.ids.includes(id)));
-    cardsFor(items.filter(x => !inBundle(x)), grid);
+    const used = new Set();
     for (const b of bundles) {
-      const inside = items.filter(x => inBundle(x) === b);
-      if (!inside.length) continue;
-      const more = document.createElement("button");
-      more.className = "more"; more.textContent = T.showBundle(b.name);
-      const extra = document.createElement("div"); extra.className = "grid"; extra.style.marginTop = "10px";
-      more.addEventListener("click", () => { cardsFor(inside, extra); more.remove(); });
-      box.append(more, extra);
+      cardsFor([b], grid); used.add(b);
+      items.filter(x => !x.isBundle && !used.has(x) && x.ids.every(id => b.ids.includes(id)))
+           .forEach(x => { cardsFor([x], grid); used.add(x); });
     }
+    cardsFor(items.filter(x => !used.has(x)), grid);
   }
 }
 
