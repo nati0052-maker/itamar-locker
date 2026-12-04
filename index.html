@@ -195,7 +195,7 @@ const $ = id => document.getElementById(id);
 
 // --- text ---
 $("title").textContent = T.title;
-$("ver").textContent = "Version 11";
+$("ver").textContent = "Version 12";
 $("dlgTitle").textContent = T.editTitle;
 $("save").textContent = T.save;
 $("cancel").textContent = T.cancel;
@@ -409,7 +409,10 @@ function entryInfo(e){
   const img = render || (e.bundle && e.bundle.image) ||
     (br[0] && br[0].images && (br[0].images.featured || br[0].images.icon || br[0].images.smallIcon)) ||
     (tr[0] && tr[0].albumArt) || (ins[0] && ins[0].images && ins[0].images.large) || (cars[0] && cars[0].images && cars[0].images.large) || "";
-  return { ids, keys, name, img, price: e.finalPrice || 0, section: (e.layout && e.layout.name) || "Shop" };
+  const L = e.layout || {};
+  return { ids, keys, name, img, price: e.finalPrice || 0, section: L.name || "Shop",
+    rank: Number.isFinite(L.rank) ? L.rank : 9999, prio: Number.isFinite(e.sortPriority) ? e.sortPriority : 0,
+    isJam: tr.length > 0 && !br.length };
 }
 async function loadShop(){
   if (shopEntries || shopLoadingNow) return;
@@ -431,12 +434,19 @@ function drawShop(){
   $("shopMsg").textContent = "";
   const box = $("shop"); box.textContent = "";
   const own = ownedIds();
-  const sections = [];
-  shopEntries.forEach(x => { if (!sections.includes(x.section)) sections.push(x.section); });
-  for (const sec of sections) {
-    const h = document.createElement("h2"); h.textContent = sec;
+  // sections in shop order (by rank), Jam Tracks always last
+  const secs = {};
+  shopEntries.forEach(x => {
+    const s = secs[x.section] || (secs[x.section] = { name: x.section, rank: x.rank, jam: true, items: [] });
+    s.rank = Math.min(s.rank, x.rank); if (!x.isJam) s.jam = false; s.items.push(x);
+  });
+  const order = Object.values(secs).sort((a, b) => (a.jam - b.jam) || (a.rank - b.rank));
+  for (const sec of order) {
+    const h = document.createElement("h2"); h.textContent = sec.name;
     const grid = document.createElement("div"); grid.className = "grid";
-    shopEntries.filter(x => x.section === sec).forEach(x => {
+    const items = sec.items.sort((a, b) => b.prio - a.prio);
+    const FIRST = 4;
+    const cardsFor = list => list.forEach(x => {
       const c = document.createElement("div"); c.className = "card shopCard";
       const img = document.createElement("img"); img.src = x.img; img.alt = x.name; img.loading = "lazy";
       const t = document.createElement("div"); t.className = "t"; t.textContent = x.name;
@@ -451,7 +461,14 @@ function drawShop(){
       c.append(img, t, p, tag);
       grid.appendChild(c);
     });
+    cardsFor(items.slice(0, FIRST));
     box.append(h, grid);
+    if (items.length > FIRST) {
+      const more = document.createElement("button");
+      more.className = "more"; more.textContent = T.showMore(items.length - FIRST);
+      more.addEventListener("click", () => { cardsFor(items.slice(FIRST)); more.remove(); });
+      box.appendChild(more);
+    }
   }
 }
 
