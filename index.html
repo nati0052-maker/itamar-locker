@@ -64,13 +64,13 @@ nav button.on{opacity:1;color:var(--gold)}
 
 <main>
   <section class="view on" id="lockerView">
-    <div class="cats" id="cats"></div>
     <form class="search" id="searchForm">
       <input id="q" type="search" autocomplete="off" autocapitalize="off" spellcheck="false">
       <button type="submit" id="searchBtn"></button>
     </form>
     <p class="msg" id="msg"></p>
     <div class="grid" id="results"></div>
+    <div class="cats" id="cats" style="margin-top:22px"></div>
     <h2 id="mineTitle"></h2>
     <p class="msg" id="mineEmpty"></p>
     <div class="grid" id="mine"></div>
@@ -113,7 +113,7 @@ const STRINGS = {
     catJam: "Jam Tracks",
     catLego: "LEGO",
     loadingList: "Loading the list, one moment...",
-    searchPlaceholder: "Type a name, like Peely",
+    searchPlaceholder: "Search anything: skin, dance, car...",
     searchBtn: "Search",
     searching: "Searching...",
     noResults: "Nothing found. Try another name.",
@@ -138,7 +138,7 @@ const CATEGORIES = {
   character:   { label: "catCharacter",   source: "br", types: ["outfit","backpack","pickaxe","glider","contrail","shoe","shoes","pet","petcarrier","sidekick","companion"] },
   emotes:      { label: "catEmotes",      source: "br", types: ["emote","spray","emoji","toy"] },
   wraps:       { label: "catWraps",       source: "br", types: ["wrap"] },
-  lobby:       { label: "catLobby",       source: "br", types: ["music","loadingscreen","banner"], extra: "banners" },
+  lobby:       { label: "catLobby",       source: "br", types: ["music","loadingscreen","banner"] },
   cars:        { label: "catCars",        source: "cars" },
   instruments: { label: "catInstruments", source: "instruments" },
   jam:         { label: "catJam",         source: "tracks" },
@@ -162,6 +162,7 @@ function store(){
   try { localStorage.setItem(SAVE_KEY, JSON.stringify({ vbucks, locker })); } catch (e) {}
 }
 load();
+for (const k of Object.keys(locker)) locker[k].forEach(it => { if (!it.cat) it.cat = k; });
 
 const $ = id => document.getElementById(id);
 
@@ -204,7 +205,7 @@ function drawCats(){
     const b = document.createElement("button");
     b.className = "cat" + (key === currentCat ? " on" : "");
     b.textContent = T[CATEGORIES[key].label];
-    b.addEventListener("click", () => { currentCat = key; drawCats(); drawMine(); $("results").textContent = ""; $("msg").textContent = ""; });
+    b.addEventListener("click", () => { currentCat = key; drawCats(); drawMine(); });
     box.appendChild(b);
   }
 }
@@ -215,23 +216,24 @@ function card(item, withAdd){
   const img = document.createElement("img");
   img.src = item.img; img.alt = item.name; img.loading = "lazy";
   const t = document.createElement("div"); t.className = "t"; t.textContent = item.name;
-  const s = document.createElement("div"); s.className = "s"; s.textContent = item.kind;
+  const s = document.createElement("div"); s.className = "s";
+  s.textContent = withAdd ? T[CATEGORIES[item.cat].label] + (item.kind ? " · " + item.kind : "") : item.kind;
   c.append(img, t, s);
   if (withAdd) {
     const b = document.createElement("button");
-    const owned = () => locker[currentCat].some(x => x.id === item.id);
+    const owned = () => locker[item.cat].some(x => x.id === item.id);
     const set = () => { b.disabled = owned(); b.textContent = owned() ? T.added : T.add; };
     b.refresh = set;
     b.className = "addBtn";
     set();
-    b.addEventListener("click", () => { if (!owned()) { locker[currentCat].push(item); store(); set(); drawMine(); } });
+    b.addEventListener("click", () => { if (!owned()) { locker[item.cat].push(item); store(); set(); drawMine(); } });
     c.appendChild(b);
   } else {
     const r = document.createElement("button");
     r.className = "rm"; r.textContent = T.remove;
     r.addEventListener("click", () => {
       if (r.dataset.sure !== "1") { r.dataset.sure = "1"; r.textContent = T.removeSure; return; }
-      locker[currentCat] = locker[currentCat].filter(x => x.id !== item.id);
+      locker[item.cat] = locker[item.cat].filter(x => x.id !== item.id);
       store(); drawMine(); refreshAddButtons();
     });
     c.appendChild(r);
@@ -268,47 +270,44 @@ const has = (text, q) => String(text || "").toLowerCase().includes(q);
 const brItem = x => ({ id: x.id, name: x.name || x.id, kind: (x.type && x.type.displayValue) || "",
   img: (x.images && (x.images.icon || x.images.smallIcon || x.images.large || x.images.small)) || "" });
 
-async function searchBR(q, cat){
-  const data = await getJSON(API + "/v2/cosmetics/br/search/all?language=en&matchMethod=contains&name=" + encodeURIComponent(q));
-  return data.filter(x => x && x.type && cat.types.includes(String(x.type.value).toLowerCase())).map(brItem);
+// Fortnite-API type -> our locker category
+const TYPE_TO_CAT = {};
+for (const [key, c] of Object.entries(CATEGORIES)) (c.types || []).forEach(t => { TYPE_TO_CAT[t] = key; });
+
+async function searchBR(ql){
+  const data = await getJSON(API + "/v2/cosmetics/br/search/all?language=en&matchMethod=contains&name=" + encodeURIComponent(ql));
+  return data.map(x => ({ ...brItem(x), cat: TYPE_TO_CAT[String(x.type && x.type.value).toLowerCase()], typeValue: String(x.type && x.type.value).toLowerCase() }))
+             .filter(x => x.cat);
+}
+async function searchList(source, url, nameOf, kindOf, imgOf, cat, ql){
+  const list = await getList(source, url);
+  return list.filter(x => has(nameOf(x), ql) || (source === "tracks" && has(x.artist, ql)))
+             .map(x => ({ id: x.id, name: nameOf(x) || x.id, kind: kindOf(x), img: imgOf(x), cat }));
+}
+async function searchLego(br){
+  const outfits = br.filter(x => x.typeValue === "outfit");
+  if (!outfits.length) return [];
+  const lego = await getList("lego", API + "/v2/cosmetics/lego");
+  const byId = {};
+  outfits.forEach(o => { byId[String(o.id).toLowerCase()] = o.name; });
+  return lego.filter(l => byId[String(l.cosmeticId).toLowerCase()]).map(l => ({ id: l.id,
+    name: byId[String(l.cosmeticId).toLowerCase()], kind: "LEGO Style",
+    img: (l.images && (l.images.large || l.images.small)) || "", cat: "lego" }));
 }
 
 async function runSearch(q){
   const ql = q.toLowerCase();
-  const cat = CATEGORIES[currentCat];
-  if (cat.source === "br") {
-    let items = await searchBR(q, cat);
-    if (cat.extra === "banners") {
-      try {
-        const banners = await getList("banners", API + "/v1/banners?language=en");
-        items = items.concat(banners.filter(b => has(b.name, ql) || has(b.devName, ql)).map(b => ({
-          id: "banner:" + b.id, name: b.name || b.devName || b.id, kind: "Banner",
-          img: (b.images && (b.images.icon || b.images.smallIcon)) || "" })));
-      } catch (e) {}
-    }
-    return items;
-  }
-  if (cat.source === "cars" || cat.source === "instruments") {
-    const list = await getList(cat.source, API + "/v2/cosmetics/" + cat.source + "?language=en");
-    return list.filter(x => has(x.name, ql)).map(x => ({ id: x.id, name: x.name || x.id,
-      kind: (x.type && x.type.displayValue) || "", img: (x.images && (x.images.large || x.images.small)) || "" }));
-  }
-  if (cat.source === "tracks") {
-    const list = await getList("tracks", API + "/v2/cosmetics/tracks");
-    return list.filter(x => has(x.title, ql) || has(x.artist, ql)).map(x => ({ id: x.id,
-      name: x.title || x.id, kind: x.artist || "", img: x.albumArt || "" }));
-  }
-  if (cat.source === "lego") {
-    // LEGO styles have no names: find outfits by name, keep the ones that have a LEGO style.
-    const lego = await getList("lego", API + "/v2/cosmetics/lego");
-    const outfits = await getJSON(API + "/v2/cosmetics/br/search/all?language=en&matchMethod=contains&type=outfit&name=" + encodeURIComponent(q));
-    const byName = {};
-    outfits.forEach(o => { byName[String(o.id).toLowerCase()] = o.name; });
-    return lego.filter(l => byName[String(l.cosmeticId).toLowerCase()]).map(l => ({ id: l.id,
-      name: byName[String(l.cosmeticId).toLowerCase()], kind: "LEGO Style",
-      img: (l.images && (l.images.large || l.images.small)) || "" }));
-  }
-  return [];
+  const safe = p => p.catch(() => []);
+  const vehImg = x => (x.images && (x.images.large || x.images.small)) || "";
+  const vehKind = x => (x.type && x.type.displayValue) || "";
+  const [br, cars, inst, jam] = await Promise.all([
+    safe(searchBR(q)),
+    safe(searchList("cars", API + "/v2/cosmetics/cars?language=en", x => x.name, vehKind, vehImg, "cars", ql)),
+    safe(searchList("instruments", API + "/v2/cosmetics/instruments?language=en", x => x.name, vehKind, vehImg, "instruments", ql)),
+    safe(searchList("tracks", API + "/v2/cosmetics/tracks", x => x.title, x => x.artist || "", x => x.albumArt || "", "jam", ql))
+  ]);
+  const lego = await safe(searchLego(br));
+  return [...br, ...lego, ...cars, ...inst, ...jam];
 }
 
 $("searchForm").addEventListener("submit", async e => {
@@ -318,15 +317,13 @@ $("searchForm").addEventListener("submit", async e => {
   if (q.length < 2) { $("msg").textContent = T.typeMore; return; }
   $("msg").textContent = T.searching;
   $("q").blur();
-  const catAtStart = currentCat;
   try {
-    const items = (await runSearch(q)).slice(0, 40);
-    if (catAtStart !== currentCat) return;
+    const items = (await runSearch(q)).slice(0, 60);
     if (!items.length) { $("msg").textContent = T.noResults; return; }
     $("msg").textContent = T.found(items.length);
     items.forEach(it => box.appendChild(card(it, true)));
   } catch (err) {
-    if (catAtStart === currentCat) $("msg").textContent = T.error;
+    $("msg").textContent = T.error;
   }
 });
 
