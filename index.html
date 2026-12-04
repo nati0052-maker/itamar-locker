@@ -196,7 +196,7 @@ const $ = id => document.getElementById(id);
 
 // --- text ---
 $("title").textContent = T.title;
-$("ver").textContent = "Version 14";
+$("ver").textContent = "Version 15";
 $("dlgTitle").textContent = T.editTitle;
 $("save").textContent = T.save;
 $("cancel").textContent = T.cancel;
@@ -423,7 +423,8 @@ async function loadShop(){
     const res = await fetch(API + "/v2/shop?language=en");
     if (!res.ok) throw new Error(res.status);
     const d = (await res.json()).data || {};
-    shopEntries = (d.entries || []).map(entryInfo).filter(x => x.name && x.img && x.ids.length);
+    // entries with no shop section are a hidden pool, not shown in the game's shop
+    shopEntries = (d.entries || []).filter(e => e.layout && e.layout.name).map(entryInfo).filter(x => x.name && x.img && x.ids.length);
     drawShop();
   } catch (e) {
     $("shopMsg").textContent = T.shopError;
