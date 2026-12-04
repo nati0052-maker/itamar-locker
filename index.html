@@ -37,6 +37,8 @@ h2{font:22px/1.1 'Luckiest Guy',Impact,sans-serif;margin:22px 0 10px}
 .card .t{padding:8px 8px 0;font-weight:800;line-height:1.2}
 .card .s{padding:0 8px;font-size:13px;opacity:.75}
 .card button{margin:8px;min-height:40px;border:0;border-radius:8px;background:var(--gold);color:#1a0f00;font:18px 'Luckiest Guy',Impact,sans-serif}
+.card .rm{background:#3b2a80;color:#fff;font-size:15px}
+.card .rm[data-sure="1"]{background:#e2445c}
 .card button:disabled{background:#3b2a80;color:#fff;opacity:.8;cursor:default}
 nav{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;background:#0b0628;border-top:3px solid var(--blue);padding-bottom:env(safe-area-inset-bottom)}
 nav button{flex:1;height:var(--navH);border:0;background:transparent;color:#fff;opacity:.6;font:22px 'Luckiest Guy',Impact,sans-serif}
@@ -112,6 +114,8 @@ const STRINGS = {
     found: n => n + " found",
     add: "Add",
     added: "In locker",
+    remove: "Remove",
+    removeSure: "Tap again to remove",
     mineTitle: "My Character items",
     mineEmpty: "Nothing here yet. Search and tap Add!",
     shopSoon: "The Item Shop is coming soon!"
@@ -126,8 +130,22 @@ const CATEGORIES = {
 };
 let currentCat = "character";
 
+// --- saving on this phone ---
+const SAVE_KEY = "itamarLocker.v1";
 let vbucks = 0;
-const locker = { character: [] }; // saving comes in step 3
+const locker = {};
+for (const k of Object.keys(CATEGORIES)) locker[k] = [];
+function load(){
+  try {
+    const d = JSON.parse(localStorage.getItem(SAVE_KEY) || "{}");
+    if (Number.isFinite(d.vbucks)) vbucks = d.vbucks;
+    if (d.locker) for (const k of Object.keys(locker)) if (Array.isArray(d.locker[k])) locker[k] = d.locker[k];
+  } catch (e) {}
+}
+function store(){
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify({ vbucks, locker })); } catch (e) {}
+}
+load();
 
 const $ = id => document.getElementById(id);
 
@@ -146,7 +164,7 @@ $("shopSoon").textContent = T.shopSoon;
 function showVb(){ $("vbNum").textContent = vbucks.toLocaleString("en-US"); }
 function openDlg(){ $("vbInput").value = vbucks; $("dlg").classList.add("open"); $("vbInput").focus(); $("vbInput").select(); }
 function closeDlg(){ $("dlg").classList.remove("open"); }
-function saveVb(){ vbucks = Math.max(0, Math.floor(Number($("vbInput").value) || 0)); showVb(); closeDlg(); }
+function saveVb(){ vbucks = Math.max(0, Math.floor(Number($("vbInput").value) || 0)); store(); showVb(); closeDlg(); }
 $("vbBtn").addEventListener("click", openDlg);
 $("cancel").addEventListener("click", closeDlg);
 $("save").addEventListener("click", saveVb);
@@ -187,11 +205,26 @@ function card(item, withAdd){
     const b = document.createElement("button");
     const owned = () => locker[currentCat].some(x => x.id === item.id);
     const set = () => { b.disabled = owned(); b.textContent = owned() ? T.added : T.add; };
+    b.refresh = set;
+    b.className = "addBtn";
     set();
-    b.addEventListener("click", () => { if (!owned()) { locker[currentCat].push(item); set(); drawMine(); } });
+    b.addEventListener("click", () => { if (!owned()) { locker[currentCat].push(item); store(); set(); drawMine(); } });
     c.appendChild(b);
+  } else {
+    const r = document.createElement("button");
+    r.className = "rm"; r.textContent = T.remove;
+    r.addEventListener("click", () => {
+      if (r.dataset.sure !== "1") { r.dataset.sure = "1"; r.textContent = T.removeSure; return; }
+      locker[currentCat] = locker[currentCat].filter(x => x.id !== item.id);
+      store(); drawMine(); refreshAddButtons();
+    });
+    c.appendChild(r);
   }
   return c;
+}
+
+function refreshAddButtons(){
+  document.querySelectorAll("#results .addBtn").forEach(b => b.refresh && b.refresh());
 }
 
 function drawMine(){
