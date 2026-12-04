@@ -195,7 +195,7 @@ const $ = id => document.getElementById(id);
 
 // --- text ---
 $("title").textContent = T.title;
-$("ver").textContent = "Version 10";
+$("ver").textContent = "Version 11";
 $("dlgTitle").textContent = T.editTitle;
 $("save").textContent = T.save;
 $("cancel").textContent = T.cancel;
@@ -396,17 +396,20 @@ $("searchForm").addEventListener("submit", async e => {
 
 // --- Item Shop ---
 let shopEntries = null, shopLoadingNow = false;
-const ownedIds = () => { const s = new Set(); Object.values(locker).forEach(l => l.forEach(it => s.add(String(it.id).toLowerCase()))); return s; };
+// an item counts as owned if its id matches, or its name and kind match (same skin, different id)
+const nameKey = (name, kind) => String(name || "").trim().toLowerCase() + "|" + String(kind || "").trim().toLowerCase();
+const ownedIds = () => { const s = new Set(); Object.values(locker).forEach(l => l.forEach(it => { s.add(String(it.id).toLowerCase()); s.add(nameKey(it.name, it.kind)); })); return s; };
 function entryInfo(e){
   const br = e.brItems || [], tr = e.tracks || [], ins = e.instruments || [], cars = e.cars || [];
   const ids = [...br, ...tr, ...ins, ...cars].map(x => String(x.id).toLowerCase());
+  const keys = [...br, ...ins, ...cars].map(x => nameKey(x.name, x.type && x.type.displayValue)).concat(tr.map(x => nameKey(x.title, x.artist)));
   const first = br[0] || ins[0] || cars[0];
   const name = (e.bundle && e.bundle.name) || (first && first.name) || (tr[0] && tr[0].title) || "";
   const render = e.newDisplayAsset && e.newDisplayAsset.renderImages && e.newDisplayAsset.renderImages[0] && e.newDisplayAsset.renderImages[0].image;
   const img = render || (e.bundle && e.bundle.image) ||
     (br[0] && br[0].images && (br[0].images.featured || br[0].images.icon || br[0].images.smallIcon)) ||
     (tr[0] && tr[0].albumArt) || (ins[0] && ins[0].images && ins[0].images.large) || (cars[0] && cars[0].images && cars[0].images.large) || "";
-  return { ids, name, img, price: e.finalPrice || 0, section: (e.layout && e.layout.name) || "Shop" };
+  return { ids, keys, name, img, price: e.finalPrice || 0, section: (e.layout && e.layout.name) || "Shop" };
 }
 async function loadShop(){
   if (shopEntries || shopLoadingNow) return;
@@ -440,7 +443,7 @@ function drawShop(){
       const p = document.createElement("div"); p.className = "price";
       p.textContent = x.price ? x.price.toLocaleString("en-US") : T.free;
       const tag = document.createElement("div");
-      const have = x.ids.filter(id => own.has(id)).length;
+      const have = x.ids.filter((id, i) => own.has(id) || own.has(x.keys[i])).length;
       if (have === x.ids.length) { tag.className = "tag owned"; tag.textContent = T.owned; c.classList.add("isOwned"); }
       else if (have > 0) { tag.className = "tag owned"; tag.textContent = T.ownedSome(have, x.ids.length); c.classList.add("isOwned"); }
       else if (x.price <= vbucks) { tag.className = "tag ok"; tag.textContent = T.canBuy; }
