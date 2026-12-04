@@ -34,6 +34,10 @@ h2{font:22px/1.1 'Luckiest Guy',Impact,sans-serif;margin:22px 0 10px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
 .card{display:flex;flex-direction:column;background:var(--card);border-radius:12px;overflow:hidden;border:2px solid #3b2a80}
 .card img{width:100%;aspect-ratio:1;object-fit:cover;background:#170d45}
+.pic{position:relative}
+.lego{position:absolute;top:6px;right:6px;padding:2px 8px;border-radius:8px;background:#e3000b;color:#fff;font:14px/1.4 'Luckiest Guy',Impact,sans-serif;pointer-events:none}
+.card[data-lego] img{cursor:pointer}
+.card.isLego{border-color:#e3000b}
 .card .t{padding:8px 8px 0;font-weight:800;line-height:1.2}
 .card .s{padding:0 8px;font-size:13px;opacity:.75}
 .card button{margin:8px;min-height:40px;border:0;border-radius:8px;background:var(--gold);color:#1a0f00;font:18px 'Luckiest Guy',Impact,sans-serif}
@@ -117,7 +121,8 @@ const STRINGS = {
     catCars: "Cars",
     catInstruments: "Instruments",
     catJam: "Jam Tracks",
-    catLego: "LEGO",
+    legoBadge: "LEGO",
+    legoBack: "Normal",
     loadingList: "Loading the list, one moment...",
     searchPlaceholder: "Search anything: skin, dance, car...",
     searchBtn: "Search",
@@ -147,8 +152,7 @@ const CATEGORIES = {
   lobby:       { label: "catLobby",       source: "br", types: ["music","loadingscreen","banner"] },
   cars:        { label: "catCars",        source: "cars" },
   instruments: { label: "catInstruments", source: "instruments" },
-  jam:         { label: "catJam",         source: "tracks" },
-  lego:        { label: "catLego",        source: "lego" }
+  jam:         { label: "catJam",         source: "tracks" }
 };
 let currentCat = "character";
 
@@ -221,13 +225,15 @@ function drawCats(){
 
 // --- one item card ---
 function card(item, withAdd){
-  const c = document.createElement("div"); c.className = "card";
+  const c = document.createElement("div"); c.className = "card"; c.item = item;
+  const pic = document.createElement("div"); pic.className = "pic";
   const img = document.createElement("img");
   img.src = item.img; img.alt = item.name; img.loading = "lazy";
+  pic.appendChild(img);
   const t = document.createElement("div"); t.className = "t"; t.textContent = item.name;
   const s = document.createElement("div"); s.className = "s";
   s.textContent = item.kind;
-  c.append(img, t, s);
+  c.append(pic, t, s);
   if (withAdd) {
     const b = document.createElement("button");
     const owned = () => locker[item.cat].some(x => x.id === item.id);
@@ -247,8 +253,38 @@ function card(item, withAdd){
     });
     c.appendChild(r);
   }
+  applyLego(c);
   return c;
 }
+
+// --- LEGO styles: tap a skin picture to see its LEGO version ---
+const legoImg = {}; // outfit id (lowercase) -> LEGO picture
+function applyLego(c){
+  const item = c.item;
+  if (!item || c.dataset.lego) return;
+  const url = legoImg[String(item.id).toLowerCase()];
+  if (!url) return;
+  c.dataset.lego = "1";
+  const img = c.querySelector("img");
+  const badge = document.createElement("span");
+  badge.className = "lego"; badge.textContent = T.legoBadge;
+  c.querySelector(".pic").appendChild(badge);
+  let isLego = false;
+  img.addEventListener("click", () => {
+    isLego = !isLego;
+    img.src = isLego ? url : item.img;
+    badge.textContent = isLego ? T.legoBack : T.legoBadge;
+    c.classList.toggle("isLego", isLego);
+  });
+}
+(async () => {
+  try {
+    const res = await fetch("https://fortnite-api.com/v2/cosmetics/lego");
+    const data = (await res.json()).data || [];
+    data.forEach(l => { const u = l.images && (l.images.large || l.images.small); if (l.cosmeticId && u) legoImg[String(l.cosmeticId).toLowerCase()] = u; });
+    document.querySelectorAll(".card").forEach(applyLego);
+  } catch (e) {}
+})();
 
 function refreshAddButtons(){
   document.querySelectorAll("#results .addBtn").forEach(b => b.refresh && b.refresh());
@@ -293,17 +329,6 @@ async function searchList(source, url, nameOf, kindOf, imgOf, cat, ql){
   return list.filter(x => has(nameOf(x), ql) || (source === "tracks" && has(x.artist, ql)))
              .map(x => ({ id: x.id, name: nameOf(x) || x.id, kind: kindOf(x), img: imgOf(x), cat }));
 }
-async function searchLego(br){
-  const outfits = br.filter(x => x.typeValue === "outfit");
-  if (!outfits.length) return [];
-  const lego = await getList("lego", API + "/v2/cosmetics/lego");
-  const byId = {};
-  outfits.forEach(o => { byId[String(o.id).toLowerCase()] = o.name; });
-  return lego.filter(l => byId[String(l.cosmeticId).toLowerCase()]).map(l => ({ id: l.id,
-    name: byId[String(l.cosmeticId).toLowerCase()], kind: "LEGO Style",
-    img: (l.images && (l.images.large || l.images.small)) || "", cat: "lego" }));
-}
-
 async function runSearch(q){
   const ql = q.toLowerCase();
   const safe = p => p.catch(() => []);
@@ -315,8 +340,7 @@ async function runSearch(q){
     safe(searchList("instruments", API + "/v2/cosmetics/instruments?language=en", x => x.name, vehKind, vehImg, "instruments", ql)),
     safe(searchList("tracks", API + "/v2/cosmetics/tracks", x => x.title, x => x.artist || "", x => x.albumArt || "", "jam", ql))
   ]);
-  const lego = await safe(searchLego(br));
-  return [...br, ...lego, ...cars, ...inst, ...jam];
+  return [...br, ...cars, ...inst, ...jam];
 }
 
 $("searchForm").addEventListener("submit", async e => {
