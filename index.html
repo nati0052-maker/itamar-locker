@@ -105,6 +105,14 @@ const STRINGS = {
     navLocker: "Locker",
     navShop: "Item Shop",
     catCharacter: "Character",
+    catEmotes: "Emotes",
+    catWraps: "Wraps",
+    catLobby: "Lobby",
+    catCars: "Cars",
+    catInstruments: "Instruments",
+    catJam: "Jam Tracks",
+    catLego: "LEGO",
+    loadingList: "Loading the list, one moment...",
     searchPlaceholder: "Type a name, like Peely",
     searchBtn: "Search",
     searching: "Searching...",
@@ -116,7 +124,7 @@ const STRINGS = {
     added: "In locker",
     remove: "Remove",
     removeSure: "Tap again to remove",
-    mineTitle: "My Character items",
+    mineTitle: cat => "My " + cat,
     mineEmpty: "Nothing here yet. Search and tap Add!",
     shopSoon: "The Item Shop is coming soon!"
   }
@@ -125,8 +133,16 @@ const LANG = "en";
 const T = STRINGS[LANG];
 
 // Which Fortnite-API types belong to each locker category.
+// source "br": name search on the API. Other sources: full list downloaded once, searched on the phone.
 const CATEGORIES = {
-  character: { label: "catCharacter", types: ["outfit","backpack","pickaxe","glider","contrail","shoe","shoes","pet","petcarrier","sidekick","companion"] }
+  character:   { label: "catCharacter",   source: "br", types: ["outfit","backpack","pickaxe","glider","contrail","shoe","shoes","pet","petcarrier","sidekick","companion"] },
+  emotes:      { label: "catEmotes",      source: "br", types: ["emote","spray","emoji","toy"] },
+  wraps:       { label: "catWraps",       source: "br", types: ["wrap"] },
+  lobby:       { label: "catLobby",       source: "br", types: ["music","loadingscreen","banner"], extra: "banners" },
+  cars:        { label: "catCars",        source: "cars" },
+  instruments: { label: "catInstruments", source: "instruments" },
+  jam:         { label: "catJam",         source: "tracks" },
+  lego:        { label: "catLego",        source: "lego" }
 };
 let currentCat = "character";
 
@@ -228,7 +244,7 @@ function refreshAddButtons(){
 }
 
 function drawMine(){
-  $("mineTitle").textContent = T.mineTitle;
+  $("mineTitle").textContent = T.mineTitle(T[CATEGORIES[currentCat].label]);
   const list = locker[currentCat];
   $("mineEmpty").textContent = list.length ? "" : T.mineEmpty;
   const box = $("mine"); box.textContent = "";
@@ -236,6 +252,65 @@ function drawMine(){
 }
 
 // --- search Fortnite-API ---
+const API = "https://fortnite-api.com";
+const lists = {}; // downloaded lists, kept while the app is open
+async function getJSON(url){
+  const res = await fetch(url);
+  if (res.status === 404) return [];
+  if (!res.ok) throw new Error(res.status);
+  return (await res.json()).data || [];
+}
+async function getList(key, url){
+  if (!lists[key]) { $("msg").textContent = T.loadingList; lists[key] = await getJSON(url); }
+  return lists[key];
+}
+const has = (text, q) => String(text || "").toLowerCase().includes(q);
+const brItem = x => ({ id: x.id, name: x.name || x.id, kind: (x.type && x.type.displayValue) || "",
+  img: (x.images && (x.images.icon || x.images.smallIcon || x.images.large || x.images.small)) || "" });
+
+async function searchBR(q, cat){
+  const data = await getJSON(API + "/v2/cosmetics/br/search/all?language=en&matchMethod=contains&name=" + encodeURIComponent(q));
+  return data.filter(x => x && x.type && cat.types.includes(String(x.type.value).toLowerCase())).map(brItem);
+}
+
+async function runSearch(q){
+  const ql = q.toLowerCase();
+  const cat = CATEGORIES[currentCat];
+  if (cat.source === "br") {
+    let items = await searchBR(q, cat);
+    if (cat.extra === "banners") {
+      try {
+        const banners = await getList("banners", API + "/v1/banners?language=en");
+        items = items.concat(banners.filter(b => has(b.name, ql) || has(b.devName, ql)).map(b => ({
+          id: "banner:" + b.id, name: b.name || b.devName || b.id, kind: "Banner",
+          img: (b.images && (b.images.icon || b.images.smallIcon)) || "" })));
+      } catch (e) {}
+    }
+    return items;
+  }
+  if (cat.source === "cars" || cat.source === "instruments") {
+    const list = await getList(cat.source, API + "/v2/cosmetics/" + cat.source + "?language=en");
+    return list.filter(x => has(x.name, ql)).map(x => ({ id: x.id, name: x.name || x.id,
+      kind: (x.type && x.type.displayValue) || "", img: (x.images && (x.images.large || x.images.small)) || "" }));
+  }
+  if (cat.source === "tracks") {
+    const list = await getList("tracks", API + "/v2/cosmetics/tracks");
+    return list.filter(x => has(x.title, ql) || has(x.artist, ql)).map(x => ({ id: x.id,
+      name: x.title || x.id, kind: x.artist || "", img: x.albumArt || "" }));
+  }
+  if (cat.source === "lego") {
+    // LEGO styles have no names: find outfits by name, keep the ones that have a LEGO style.
+    const lego = await getList("lego", API + "/v2/cosmetics/lego");
+    const outfits = await getJSON(API + "/v2/cosmetics/br/search/all?language=en&matchMethod=contains&type=outfit&name=" + encodeURIComponent(q));
+    const byName = {};
+    outfits.forEach(o => { byName[String(o.id).toLowerCase()] = o.name; });
+    return lego.filter(l => byName[String(l.cosmeticId).toLowerCase()]).map(l => ({ id: l.id,
+      name: byName[String(l.cosmeticId).toLowerCase()], kind: "LEGO Style",
+      img: (l.images && (l.images.large || l.images.small)) || "" }));
+  }
+  return [];
+}
+
 $("searchForm").addEventListener("submit", async e => {
   e.preventDefault();
   const q = $("q").value.trim();
@@ -243,27 +318,15 @@ $("searchForm").addEventListener("submit", async e => {
   if (q.length < 2) { $("msg").textContent = T.typeMore; return; }
   $("msg").textContent = T.searching;
   $("q").blur();
+  const catAtStart = currentCat;
   try {
-    const url = "https://fortnite-api.com/v2/cosmetics/br/search/all?language=en&matchMethod=contains&name=" + encodeURIComponent(q);
-    const res = await fetch(url);
-    if (res.status === 404) { $("msg").textContent = T.noResults; return; }
-    if (!res.ok) throw new Error(res.status);
-    const data = (await res.json()).data || [];
-    const types = CATEGORIES[currentCat].types;
-    const items = data
-      .filter(x => x && x.type && types.includes(String(x.type.value).toLowerCase()))
-      .map(x => ({
-        id: x.id,
-        name: x.name || x.id,
-        kind: (x.type && x.type.displayValue) || "",
-        img: (x.images && (x.images.icon || x.images.smallIcon)) || ""
-      }))
-      .slice(0, 40);
+    const items = (await runSearch(q)).slice(0, 40);
+    if (catAtStart !== currentCat) return;
     if (!items.length) { $("msg").textContent = T.noResults; return; }
     $("msg").textContent = T.found(items.length);
     items.forEach(it => box.appendChild(card(it, true)));
   } catch (err) {
-    $("msg").textContent = T.error;
+    if (catAtStart === currentCat) $("msg").textContent = T.error;
   }
 });
 
