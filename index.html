@@ -124,6 +124,7 @@ const STRINGS = {
     navAdd: "+ Add",
     showMore: n => "Show " + n + " more",
     showBundle: name => "Show more from " + name,
+    vehicleAcc: "Vehicle Accessories",
     catCharacter: "Character",
     catEmotes: "Emotes",
     catWraps: "Wraps",
@@ -196,7 +197,7 @@ const $ = id => document.getElementById(id);
 
 // --- text ---
 $("title").textContent = T.title;
-$("ver").textContent = "Version 15";
+$("ver").textContent = "Version 16";
 $("dlgTitle").textContent = T.editTitle;
 $("save").textContent = T.save;
 $("cancel").textContent = T.cancel;
@@ -423,8 +424,12 @@ async function loadShop(){
     const res = await fetch(API + "/v2/shop?language=en");
     if (!res.ok) throw new Error(res.status);
     const d = (await res.json()).data || {};
-    // entries with no shop section are a hidden pool, not shown in the game's shop
-    shopEntries = (d.entries || []).filter(e => e.layout && e.layout.name).map(entryInfo).filter(x => x.name && x.img && x.ids.length);
+    // Offers with no section are a hidden pool. The game only shows its car accessories, at the end.
+    shopEntries = (d.entries || []).map(e => {
+      if (e.layout && e.layout.name) return entryInfo(e);
+      if ((e.cars || []).length) return { ...entryInfo(e), section: T.vehicleAcc, rank: -1 };
+      return null;
+    }).filter(x => x && x.name && x.img && x.ids.length);
     drawShop();
   } catch (e) {
     $("shopMsg").textContent = T.shopError;
@@ -446,7 +451,8 @@ function drawShop(){
   for (const sec of order) {
     const h = document.createElement("h2"); h.textContent = sec.name;
     const grid = document.createElement("div"); grid.className = "grid";
-    const items = sec.items.sort((a, b) => b.prio - a.prio);
+    // bundles first, like the game
+    const items = sec.items.sort((a, b) => (b.isBundle - a.isBundle) || (b.prio - a.prio));
     const cardsFor = (list, grid) => list.forEach(x => {
       const c = document.createElement("div"); c.className = "card shopCard";
       const img = document.createElement("img"); img.src = x.img; img.alt = x.name; img.loading = "lazy";
