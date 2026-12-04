@@ -123,6 +123,7 @@ const STRINGS = {
     navShop: "Item Shop",
     navAdd: "+ Add",
     showMore: n => "Show " + n + " more",
+    showBundle: name => "Show more from " + name,
     catCharacter: "Character",
     catEmotes: "Emotes",
     catWraps: "Wraps",
@@ -195,7 +196,7 @@ const $ = id => document.getElementById(id);
 
 // --- text ---
 $("title").textContent = T.title;
-$("ver").textContent = "Version 13";
+$("ver").textContent = "Version 14";
 $("dlgTitle").textContent = T.editTitle;
 $("save").textContent = T.save;
 $("cancel").textContent = T.cancel;
@@ -412,7 +413,7 @@ function entryInfo(e){
   const L = e.layout || {};
   return { ids, keys, name, img, price: e.finalPrice || 0, section: L.name || "Shop",
     rank: Number.isFinite(L.rank) ? L.rank : 9999, prio: Number.isFinite(e.sortPriority) ? e.sortPriority : 0,
-    isJam: tr.length > 0 && !br.length };
+    isJam: tr.length > 0 && !br.length, isBundle: !!e.bundle };
 }
 async function loadShop(){
   if (shopEntries || shopLoadingNow) return;
@@ -434,19 +435,18 @@ function drawShop(){
   $("shopMsg").textContent = "";
   const box = $("shop"); box.textContent = "";
   const own = ownedIds();
-  // sections in the shop's own order (layout rank), Jam Tracks in their real place
+  // sections in the shop's own order (layout rank, highest first)
   const secs = {};
   shopEntries.forEach(x => {
     const s = secs[x.section] || (secs[x.section] = { name: x.section, rank: x.rank, jam: true, items: [] });
     s.rank = Math.min(s.rank, x.rank); if (!x.isJam) s.jam = false; s.items.push(x);
   });
-  const order = Object.values(secs).sort((a, b) => a.rank - b.rank);
+  const order = Object.values(secs).sort((a, b) => b.rank - a.rank);
   for (const sec of order) {
     const h = document.createElement("h2"); h.textContent = sec.name;
     const grid = document.createElement("div"); grid.className = "grid";
     const items = sec.items.sort((a, b) => b.prio - a.prio);
-    const FIRST = 4;
-    const cardsFor = list => list.forEach(x => {
+    const cardsFor = (list, grid) => list.forEach(x => {
       const c = document.createElement("div"); c.className = "card shopCard";
       const img = document.createElement("img"); img.src = x.img; img.alt = x.name; img.loading = "lazy";
       const t = document.createElement("div"); t.className = "t"; t.textContent = x.name;
@@ -461,13 +461,31 @@ function drawShop(){
       c.append(img, t, p, tag);
       grid.appendChild(c);
     });
-    cardsFor(items.slice(0, FIRST));
     box.append(h, grid);
-    if (items.length > FIRST) {
+    // Jam Tracks: a few, then Show more
+    if (sec.jam) {
+      const FIRST = 4;
+      cardsFor(items.slice(0, FIRST), grid);
+      if (items.length > FIRST) {
+        const more = document.createElement("button");
+        more.className = "more"; more.textContent = T.showMore(items.length - FIRST);
+        more.addEventListener("click", () => { cardsFor(items.slice(FIRST), grid); more.remove(); });
+        box.appendChild(more);
+      }
+      continue;
+    }
+    // Bundles: hide the items a bundle already includes, behind a button
+    const bundles = items.filter(x => x.isBundle);
+    const inBundle = x => !x.isBundle && bundles.find(b => x.ids.every(id => b.ids.includes(id)));
+    cardsFor(items.filter(x => !inBundle(x)), grid);
+    for (const b of bundles) {
+      const inside = items.filter(x => inBundle(x) === b);
+      if (!inside.length) continue;
       const more = document.createElement("button");
-      more.className = "more"; more.textContent = T.showMore(items.length - FIRST);
-      more.addEventListener("click", () => { cardsFor(items.slice(FIRST)); more.remove(); });
-      box.appendChild(more);
+      more.className = "more"; more.textContent = T.showBundle(b.name);
+      const extra = document.createElement("div"); extra.className = "grid"; extra.style.marginTop = "10px";
+      more.addEventListener("click", () => { cardsFor(inside, extra); more.remove(); });
+      box.append(more, extra);
     }
   }
 }
