@@ -195,7 +195,7 @@ const $ = id => document.getElementById(id);
 
 // --- text ---
 $("title").textContent = T.title;
-$("ver").textContent = "Version 12";
+$("ver").textContent = "Version 13";
 $("dlgTitle").textContent = T.editTitle;
 $("save").textContent = T.save;
 $("cancel").textContent = T.cancel;
@@ -434,13 +434,13 @@ function drawShop(){
   $("shopMsg").textContent = "";
   const box = $("shop"); box.textContent = "";
   const own = ownedIds();
-  // sections in shop order (by rank), Jam Tracks always last
+  // sections in the shop's own order (layout rank), Jam Tracks in their real place
   const secs = {};
   shopEntries.forEach(x => {
     const s = secs[x.section] || (secs[x.section] = { name: x.section, rank: x.rank, jam: true, items: [] });
     s.rank = Math.min(s.rank, x.rank); if (!x.isJam) s.jam = false; s.items.push(x);
   });
-  const order = Object.values(secs).sort((a, b) => (a.jam - b.jam) || (a.rank - b.rank));
+  const order = Object.values(secs).sort((a, b) => a.rank - b.rank);
   for (const sec of order) {
     const h = document.createElement("h2"); h.textContent = sec.name;
     const grid = document.createElement("div"); grid.className = "grid";
