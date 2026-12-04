@@ -37,6 +37,7 @@ h2{font:22px/1.1 'Luckiest Guy',Impact,sans-serif;margin:22px 0 10px}
 .card .t{padding:8px 8px 0;font-weight:800;line-height:1.2}
 .card .s{padding:0 8px;font-size:13px;opacity:.75}
 .card button{margin:8px;min-height:40px;border:0;border-radius:8px;background:var(--gold);color:#1a0f00;font:18px 'Luckiest Guy',Impact,sans-serif}
+.more{display:block;width:100%;margin-top:10px;min-height:44px;border:2px solid var(--blue);border-radius:10px;background:transparent;color:#fff;font:18px 'Luckiest Guy',Impact,sans-serif}
 .card .rm{background:#3b2a80;color:#fff;font-size:15px}
 .card .rm[data-sure="1"]{background:#e2445c}
 .card button:disabled{background:#3b2a80;color:#fff;opacity:.8;cursor:default}
@@ -63,14 +64,16 @@ nav button.on{opacity:1;color:var(--gold)}
 </header>
 
 <main>
-  <section class="view on" id="lockerView">
+  <section class="view" id="addView">
     <form class="search" id="searchForm">
       <input id="q" type="search" autocomplete="off" autocapitalize="off" spellcheck="false">
       <button type="submit" id="searchBtn"></button>
     </form>
     <p class="msg" id="msg"></p>
-    <div class="grid" id="results"></div>
-    <div class="cats" id="cats" style="margin-top:22px"></div>
+    <div id="results"></div>
+  </section>
+  <section class="view on" id="lockerView">
+    <div class="cats" id="cats"></div>
     <h2 id="mineTitle"></h2>
     <p class="msg" id="mineEmpty"></p>
     <div class="grid" id="mine"></div>
@@ -82,6 +85,7 @@ nav button.on{opacity:1;color:var(--gold)}
 
 <nav>
   <button id="navLocker" class="on"></button>
+  <button id="navAdd"></button>
   <button id="navShop"></button>
 </nav>
 
@@ -104,6 +108,8 @@ const STRINGS = {
     cancel: "Cancel",
     navLocker: "Locker",
     navShop: "Item Shop",
+    navAdd: "+ Add",
+    showMore: n => "Show " + n + " more",
     catCharacter: "Character",
     catEmotes: "Emotes",
     catWraps: "Wraps",
@@ -125,7 +131,7 @@ const STRINGS = {
     remove: "Remove",
     removeSure: "Tap again to remove",
     mineTitle: cat => "My " + cat,
-    mineEmpty: "Nothing here yet. Search and tap Add!",
+    mineEmpty: "Nothing here yet. Tap + Add below to find items!",
     shopSoon: "The Item Shop is coming soon!"
   }
 };
@@ -173,6 +179,7 @@ $("save").textContent = T.save;
 $("cancel").textContent = T.cancel;
 $("navLocker").textContent = T.navLocker;
 $("navShop").textContent = T.navShop;
+$("navAdd").textContent = T.navAdd;
 $("q").placeholder = T.searchPlaceholder;
 $("searchBtn").textContent = T.searchBtn;
 $("shopSoon").textContent = T.shopSoon;
@@ -189,13 +196,15 @@ $("vbInput").addEventListener("keydown", e => { if (e.key === "Enter") saveVb();
 
 // --- bottom buttons ---
 function go(view){
-  $("lockerView").classList.toggle("on", view === "locker");
-  $("shopView").classList.toggle("on", view === "shop");
-  $("navLocker").classList.toggle("on", view === "locker");
-  $("navShop").classList.toggle("on", view === "shop");
+  for (const v of ["locker","add","shop"]) {
+    $(v + "View").classList.toggle("on", view === v);
+    $("nav" + v[0].toUpperCase() + v.slice(1)).classList.toggle("on", view === v);
+  }
+  if (view === "locker") drawMine();
   window.scrollTo(0,0);
 }
 $("navLocker").addEventListener("click", () => go("locker"));
+$("navAdd").addEventListener("click", () => go("add"));
 $("navShop").addEventListener("click", () => go("shop"));
 
 // --- category tabs ---
@@ -217,7 +226,7 @@ function card(item, withAdd){
   img.src = item.img; img.alt = item.name; img.loading = "lazy";
   const t = document.createElement("div"); t.className = "t"; t.textContent = item.name;
   const s = document.createElement("div"); s.className = "s";
-  s.textContent = withAdd ? T[CATEGORIES[item.cat].label] + (item.kind ? " · " + item.kind : "") : item.kind;
+  s.textContent = item.kind;
   c.append(img, t, s);
   if (withAdd) {
     const b = document.createElement("button");
@@ -318,10 +327,25 @@ $("searchForm").addEventListener("submit", async e => {
   $("msg").textContent = T.searching;
   $("q").blur();
   try {
-    const items = (await runSearch(q)).slice(0, 60);
+    const items = await runSearch(q);
     if (!items.length) { $("msg").textContent = T.noResults; return; }
     $("msg").textContent = T.found(items.length);
-    items.forEach(it => box.appendChild(card(it, true)));
+    for (const key of Object.keys(CATEGORIES)) {
+      const group = items.filter(it => it.cat === key);
+      if (!group.length) continue;
+      const h = document.createElement("h2");
+      h.textContent = T[CATEGORIES[key].label] + " (" + group.length + ")";
+      const grid = document.createElement("div"); grid.className = "grid";
+      const FIRST = 8;
+      group.slice(0, FIRST).forEach(it => grid.appendChild(card(it, true)));
+      box.append(h, grid);
+      if (group.length > FIRST) {
+        const more = document.createElement("button");
+        more.className = "more"; more.textContent = T.showMore(group.length - FIRST);
+        more.addEventListener("click", () => { group.slice(FIRST).forEach(it => grid.appendChild(card(it, true))); more.remove(); });
+        box.appendChild(more);
+      }
+    }
   } catch (err) {
     $("msg").textContent = T.error;
   }
